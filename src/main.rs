@@ -10,19 +10,18 @@ The users is then given the option for Hitting(getting another card) until they 
 When are done, the dealer must keep hitting until he gets to a minimum of 16 where he Stands(stops).
 The program then checks to see who wins.
 
-it also has a way to enter in a bet and actually bet on the black jack and win cash as well as lose cash, lose all your cash, and the game shows an end screen & closes.
+it also has a way to enter in a bet and actually bet on the black jack and win cash as well as lose cash, lose all your cash, and the game shows an end screen.
 
 */
 
 mod ui;
 mod utils;
-use crate::ui::grid::draw_grid;
-use crate::ui::label::{Label};
+use crate::ui::label::Label;
+use crate::ui::messagebox::MessageBox;
 use crate::ui::still_image::StillImage;
 use crate::ui::text_button::TextButton;
 use crate::ui::text_input::TextInput;
 use crate::utils::preload_image::TextureManager;
-use crate::ui::messagebox::MessageBox;
 use macroquad::rand::ChooseRandom;
 use miniquad::date;
 
@@ -42,25 +41,45 @@ fn window_conf() -> Conf {
     }
 }
 
-fn card_value(card: i32, dealer_score: i32, player_score: i32) -> i32 {
-    if card >= 48 {
-        return 10;
-    } else if card >= 44 {
-        return 10;
-    } else if card >= 40 {
+fn card_value(card: i32) -> i32 {
+    if card >= 40 {
         return 10;
     } else if card >= 36 {
-        if dealer_score > 10 {
-            return 1;
-        }
-        else if player_score > 10 {
-            return 1;
-        }
-        else {
-            return 11;
-        }
+        return 11;
     }
     card / 4 + 2
+}
+
+fn restart(
+    btn_deal: &mut TextButton,
+    btn_hit: &mut TextButton,
+    btn_stand: &mut TextButton,
+    txt_bet: &mut TextInput,
+    text_box: &mut MessageBox,
+) -> bool {
+    btn_deal.enabled = true;
+    btn_hit.enabled = false;
+    btn_stand.enabled = false;
+    txt_bet.set_enabled(true);
+    txt_bet.set_prompt("");
+    text_box.show();
+    true
+}
+
+fn calculate_score(hand: &Vec<i32>) -> i32 {
+    let mut score = 0;
+    let mut aces = 0;
+    for i in 0..hand.len() {
+        score += card_value(hand[i]);
+        if hand[i] >= 36 && hand[i] < 40 {
+            aces += 1;
+        }
+    }
+    while score > 21 && aces > 0 {
+        score -= 10;
+        aces -= 1;
+    }
+    score
 }
 
 #[macroquad::main(window_conf)]
@@ -133,8 +152,6 @@ async fn main() {
         StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 415.0, 500.0, true, 1.0),
         StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 520.0, 500.0, true, 1.0),
         StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 625.0, 500.0, true, 1.0),
-        StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 730.0, 500.0, true, 1.0),
-        StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 835.0, 500.0, true, 1.0),
     ];
     let mut dealer_cards: Vec<StillImage> = vec![
         StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 205.0, 200.0, true, 1.0),
@@ -142,8 +159,6 @@ async fn main() {
         StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 415.0, 200.0, true, 1.0),
         StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 520.0, 200.0, true, 1.0),
         StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 625.0, 200.0, true, 1.0),
-        StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 730.0, 200.0, true, 1.0),
-        StillImage::from_preload(tm.get_preload("assets/card_back.png").unwrap(), 100.0, 200.0, 835.0, 200.0, true, 1.0),
     ];
     let card_names: Vec<&str> = vec![
         "assets/2_of_clubs.png",
@@ -202,35 +217,41 @@ async fn main() {
     let mut cards: Vec<i32> = (0..52).collect(); //.collect() bascially means to take the range of 0 to 52 and plop them all into a vector with a unique ID on each one.
     let mut player_hand: Vec<i32> = vec![];
     let mut dealer_hand: Vec<i32> = vec![];
-    let lbl_title = Label::new("Blackjack", 400.0, 150.0, 60);
+    let mut lbl_title = Label::new("Blackjack", 400.0, 150.0, 60);
     let mut lbl_money = Label::new("Cash: $100.00", 150.0, 100.0, 30);
     let mut lbl_dealer_score = Label::new("Dealer Hand (?)", 210.0, 185.0, 40);
     let mut lbl_player_score = Label::new("Player Hand ()", 210.0, 485.0, 40);
     let mut txt_bet = TextInput::new(200.0, 900.0, 300.0, 50.0, 25.0);
-    let mut btn_hit = TextButton::new(350.0, 750.0, 150.0, 50.0, "Hit", GOLD, DARKBROWN, 30);
-    let mut btn_stand = TextButton::new(550.0, 750.0, 150.0, 50.0, "Stand", GOLD, DARKBROWN, 30);
+    let mut btn_hit = TextButton::new(450.0, 750.0, 150.0, 50.0, "Hit", GOLD, DARKBROWN, 30);
+    let mut btn_stand = TextButton::new(700.0, 750.0, 150.0, 50.0, "Stand", GOLD, DARKBROWN, 30);
     let mut btn_exit = TextButton::new(750.0, 900.0, 150.0, 50.0, "Exit", RED, BLACK, 30);
-    let mut btn_restart = TextButton::new(750.0, 750.0, 150.0, 50.0, "Restart", ORANGE, BLACK, 30);
-    let mut btn_deal = TextButton::new(150.0, 750.0, 150.0, 50.0, "Deal", BLUE, DARKBLUE, 30);
+    let mut btn_deal = TextButton::new(200.0, 750.0, 150.0, 50.0, "Deal", BLUE, DARKBLUE, 30);
     let mut account = 100.0;
     let mut game_start = false;
-    let mut cards_revealed = 2;
-    let mut dealer_cards_revealed = 1;
-    let mut player_score = 0;
+    let mut player_score;
     let mut dealer_score = 0;
-    let mut calc_score_player = true;
-    let mut calc_score_dealer = false;
     let mut hit = false;
     let mut stand = false;
     let mut deck_index = 4;
     let mut bet: f64 = 0.0;
+    let mut round_over = false;
+    let mut compare_points = false;
+    let mut player_lose_box = MessageBox::info("BUST!", "You scored over 21, you LOSE!");
+    let mut player_win_box = MessageBox::info("BLACKJACK", "You scored 21, you WIN!");
+    let mut player_natural_box = MessageBox::info("NATURAL!", "You scored 21 with 2 cards! You WIN BIG!");
+    let mut dealer_lose_box = MessageBox::info("DEALER BUST!", "The dealer scored over 21, you WIN!");
+    let mut insufficient_funds_box = MessageBox::info("INSUFFICIENT FUNDS!", "please enter a valid amount of money that you have.");
+    let mut dealer_win_box = MessageBox::info("DEALER BLACKJACK", "The dealer scored 21, you LOSE!");
+    let mut player_win2 = MessageBox::info("WIN ON POINTS!", "You have more points than the dealer, you WIN!");
+    let mut dealer_win2 = MessageBox::info("LOSE ON POINTS!", "The dealer has more points than you, you LOSE!");
+    let mut tie_box = MessageBox::info("PUSH (Tie)", "You both have the same points, TIE!");
+
     txt_bet
         .set_prompt("Enter in bet amount...")
         .set_allowed_chars("1234567890.")
         .set_max_chars(26);
     btn_deal.with_text_color(BLACK).with_hover_text_color(WHITE);
     btn_exit.with_text_color(BLACK).with_hover_text_color(WHITE);
-    btn_restart.with_text_color(BLACK).with_hover_text_color(WHITE);
     btn_stand.with_text_color(BLACK).with_hover_text_color(WHITE);
     btn_hit.with_text_color(BLACK).with_hover_text_color(WHITE);
     btn_hit.enabled = false;
@@ -241,129 +262,155 @@ async fn main() {
         draw_rectangle(200.0, 200.0, 650.0, 200.0, DARKGREEN);
         draw_rectangle(200.0, 500.0, 650.0, 200.0, DARKGREEN);
         if btn_hit.click() {
-            if cards_revealed < player_cards.len() {
+            if player_hand.len() < player_cards.len() {
                 player_hand.push(cards[deck_index]);
                 deck_index += 1;
-
-                cards_revealed += 1;
             }
             hit = true;
-            calc_score_player = true;
         }
         if btn_stand.click() {
             stand = true;
-            calc_score_dealer = true;
         }
         if btn_exit.click() {
             break;
         }
-        if btn_restart.click() {
-            btn_deal.enabled = true;
-            txt_bet.set_enabled(true);
-            game_start = false;
-            account = 100.0;
-            lbl_money.set_text(format!("Cash: ${:.2}", account));
+        if btn_deal.click() {
+            compare_points = false;
+            dealer_cards[0].set_preload(tm.get_preload("assets/card_back.png").unwrap());
+            hit = false;
+            dealer_score = 0;
+            round_over = false;
+            lbl_dealer_score.set_text("Dealer Hand (?)");
+            stand = false;
+
             player_hand.clear();
             dealer_hand.clear();
             deck_index = 4;
-        }
-        if btn_deal.click() {
+
             bet = txt_bet.get_text().trim().parse().unwrap_or(0.0);
+
             if bet <= account && bet > 0.0 {
                 let n = account - bet;
                 lbl_money.set_text(format!("Cash: ${:.2}", n));
                 txt_bet.set_enabled(false);
                 account = n;
+
                 btn_deal.enabled = false;
                 cards.shuffle();
+
                 player_hand.push(cards[0]);
                 player_hand.push(cards[1]);
                 dealer_hand.push(cards[2]);
                 dealer_hand.push(cards[3]);
+
                 btn_hit.enabled = true;
                 btn_stand.enabled = true;
+
                 deck_index = 4;
                 game_start = true;
             } else {
+                game_start = false;
+                insufficient_funds_box.show();
             }
         }
-        draw_grid(50.0, WHITE);
         lbl_money.draw();
+
         //if gamestart works fine but == true just makes it easier for me to read.
+
         if game_start == true {
             for i in 0..2 {
                 player_cards[i].set_preload(tm.get_preload(card_names[player_hand[i] as usize]).unwrap());
                 player_cards[i].draw();
-                dealer_cards[0].draw();
             }
+            dealer_cards[0].draw();
             dealer_cards[1].set_preload(tm.get_preload(card_names[dealer_hand[0] as usize]).unwrap());
             dealer_cards[1].draw();
 
             if hit == true {
-                for i in 2..cards_revealed {
+                for i in 2..player_hand.len() {
                     player_cards[i].set_preload(tm.get_preload(card_names[player_hand[i] as usize]).unwrap());
                     player_cards[i].draw();
                 }
             }
+
             if stand == true {
                 btn_hit.enabled = false;
-                while dealer_score < 17 {
-                    dealer_cards_revealed += 1;
+
+                dealer_score = calculate_score(&dealer_hand);
+
+                while dealer_score <= 16 && dealer_hand.len() < dealer_cards.len() {
                     dealer_hand.push(cards[deck_index]);
                     deck_index += 1;
-                    dealer_score = 0;
-                    for i in 0..dealer_hand.len() {
-                        dealer_score += card_value(dealer_hand[i], dealer_score, player_score);
-                    }
+                    dealer_score = calculate_score(&dealer_hand);
                 }
 
-                for i in 0..dealer_cards_revealed {
+                for i in 0..dealer_hand.len() {
                     dealer_cards[i].set_preload(tm.get_preload(card_names[dealer_hand[i] as usize]).unwrap());
                     dealer_cards[i].draw();
                 }
-                dealer_cards[0].set_preload(tm.get_preload(card_names[dealer_hand[0] as usize]).unwrap());
                 lbl_dealer_score.set_text(&format!("Dealer Hand ({})", dealer_score));
-            }
-            if calc_score_player == true {
-                player_score = 0;
-                for i in 0..player_hand.len() {
-                    player_score += card_value(player_hand[i], dealer_score, player_score);
-                }
-                lbl_player_score.set_text(&format!("Player Hand ({})", player_score));
-            }
-            if calc_score_dealer == true {
-                dealer_score = 0;
-                for i in 0..dealer_hand.len() {
-                    dealer_score += card_value(dealer_hand[i], dealer_score, player_score);
-                }
-                lbl_dealer_score.set_text(&format!("Dealer Hand ({})", dealer_score));
-            }
-            calc_score_player = false;
-            calc_score_dealer = false;
-            if player_score > 21 {
-                btn_hit.enabled = false;
-                btn_stand.enabled = false;
-                let mut info_box = MessageBox::info("BUST!", "You scored over 21, you LOSE!");
-                info_box.show();
-            }
-            else if dealer_score > 21 {
-                account = account+bet*2.0;
-                lbl_money.set_text(format!("Cash: ${:.2}", account));
-            }
-            else if player_score == 21 {
 
+                if dealer_score < 21 {
+                    btn_stand.enabled = false;
+                    btn_hit.enabled = false;
+                    compare_points = true;
+                }
             }
-            else if dealer_score == 21 {
 
+            player_score = calculate_score(&player_hand);
+            lbl_player_score.set_text(&format!("Player Hand ({})", player_score));
+
+            if round_over == false {
+                if player_score > 21 {
+                    round_over = restart(&mut btn_deal, &mut btn_hit, &mut btn_stand, &mut txt_bet, &mut player_lose_box);
+                } else if dealer_score > 21 {
+                    round_over = restart(&mut btn_deal, &mut btn_hit, &mut btn_stand, &mut txt_bet, &mut dealer_lose_box);
+                    account = account + (bet * 2.0);
+                    lbl_money.set_text(format!("Cash: ${:.2}", account));
+                } else if dealer_score == 21 {
+                    round_over = restart(&mut btn_deal, &mut btn_hit, &mut btn_stand, &mut txt_bet, &mut dealer_win_box);
+                } else if player_score == 21 && player_hand.len() < 3 {
+                    round_over = restart(&mut btn_deal, &mut btn_hit, &mut btn_stand, &mut txt_bet, &mut player_natural_box);
+                    account = account + (bet * 3.0);
+                    lbl_money.set_text(format!("Cash: ${:.2}", account));
+                } else if player_score == 21 {
+                    round_over = restart(&mut btn_deal, &mut btn_hit, &mut btn_stand, &mut txt_bet, &mut player_win_box);
+                    account = account + (bet * 2.0);
+                    lbl_money.set_text(format!("Cash: ${:.2}", account));
+                }
+                if compare_points == true {
+                    if player_score > dealer_score {
+                        round_over = restart(&mut btn_deal, &mut btn_hit, &mut btn_stand, &mut txt_bet, &mut player_win2);
+                        account = account + (bet * 2.0);
+                        lbl_money.set_text(format!("Cash: ${:.2}", account));
+                    } else if dealer_score > player_score {
+                        round_over = restart(&mut btn_deal, &mut btn_hit, &mut btn_stand, &mut txt_bet, &mut dealer_win2);
+                    } else {
+                        round_over = restart(&mut btn_deal, &mut btn_hit, &mut btn_stand, &mut txt_bet, &mut tie_box);
+                        account = account + bet;
+                    }
+                }
+            }
+            if round_over == true && account < 0.01 && btn_deal.enabled == true {
+                lbl_money.set_text("You're out of money, you can no longer play. \nExit and come back to restart.");
+                lbl_title.set_text("");
+                btn_deal.enabled = false;
             }
         }
-
         txt_bet.draw();
         lbl_title.draw();
         lbl_dealer_score.draw();
         lbl_player_score.draw();
+        player_lose_box.draw();
+        dealer_lose_box.draw();
+        player_natural_box.draw();
+        dealer_win_box.draw();
+        player_win_box.draw();
+        insufficient_funds_box.draw();
+        player_win2.draw();
+        dealer_win2.draw();
+        tie_box.draw();
         next_frame().await;
     }
 }
 //ask about using as in the code and .collect()
-// make the calculating the score of either player or dealer in a function.
