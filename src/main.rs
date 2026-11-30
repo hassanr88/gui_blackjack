@@ -217,7 +217,7 @@ async fn main() {
     let mut cards: Vec<i32> = (0..52).collect(); //.collect() bascially means to take the range of 0 to 52 and plop them all into a vector with a unique ID on each one.
     let mut player_hand: Vec<i32> = vec![];
     let mut dealer_hand: Vec<i32> = vec![];
-    let mut lbl_title = Label::new("Blackjack", 400.0, 150.0, 60);
+    let mut lbl_title = Label::new("Blackjack", 350.0, 125.0, 60);
     let mut lbl_money = Label::new("Cash: $100.00", 150.0, 100.0, 30);
     let mut lbl_dealer_score = Label::new("Dealer Hand (?)", 210.0, 185.0, 40);
     let mut lbl_player_score = Label::new("Player Hand ()", 210.0, 485.0, 40);
@@ -245,7 +245,8 @@ async fn main() {
     let mut player_win2 = MessageBox::info("WIN ON POINTS!", "You have more points than the dealer, you WIN!");
     let mut dealer_win2 = MessageBox::info("LOSE ON POINTS!", "The dealer has more points than you, you LOSE!");
     let mut tie_box = MessageBox::info("PUSH (Tie)", "You both have the same points, TIE!");
-
+    let font = load_ttf_font("assets/title.ttf").await.unwrap();
+    lbl_title.with_font(font);
     txt_bet
         .set_prompt("Enter in bet amount...")
         .set_allowed_chars("1234567890.")
@@ -319,6 +320,7 @@ async fn main() {
 
         if game_start == true {
             for i in 0..2 {
+                // "as" in rust is parsing but easier. For example, im using an integer as a usize.
                 player_cards[i].set_preload(tm.get_preload(card_names[player_hand[i] as usize]).unwrap());
                 player_cards[i].draw();
             }
@@ -388,6 +390,7 @@ async fn main() {
                     } else {
                         round_over = restart(&mut btn_deal, &mut btn_hit, &mut btn_stand, &mut txt_bet, &mut tie_box);
                         account = account + bet;
+                        lbl_money.set_text(format!("Cash: ${:.2}", account));
                     }
                 }
             }
