@@ -30,7 +30,7 @@ use macroquad::prelude::*;
 /// Set up window settings before the app runs
 fn window_conf() -> Conf {
     Conf {
-        window_title: "gui_blackjack".to_string(),
+        window_title: "BLACKJACK!".to_string(),
         window_width: 1050,
         window_height: 1000,
         fullscreen: false,
